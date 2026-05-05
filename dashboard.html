@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetRecon Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #080c10;
+  --bg2:       #0d1117;
+  --bg3:       #111820;
+  --border:    #1a2940;
+  --border2:   #1e3a5f;
+  --cyan:      #00d4ff;
+  --cyan-dim:  #005f80;
+  --green:     #00ff88;
+  --green-dim: #003320;
+  --red:       #ff3366;
+  --red-dim:   #3d0015;
+  --yellow:    #ffcc00;
+  --yellow-dim:#332800;
+  --magenta:   #ff44dd;
+  --grey:      #4a6080;
+  --text:      #c8d8e8;
+  --text-dim:  #506070;
+  --glow-c:    0 0 20px rgba(0,212,255,0.4);
+  --glow-g:    0 0 20px rgba(0,255,136,0.3);
+  --glow-r:    0 0 20px rgba(255,51,102,0.4);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline overlay */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events:none; z-index:999;
+}
+
+/* ── topbar ── */
+header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border2);
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  position: sticky; top:0; z-index:100;
+}
+
+.logo {
+  font-family: 'Orbitron', monospace;
+  font-weight: 900;
+  font-size: 20px;
+  color: var(--cyan);
+  text-shadow: var(--glow-c);
+  letter-spacing: 4px;
+}
+.logo span { color: var(--green); }
+
+.status-bar {
+  display: flex; gap: 24px; align-items: center;
+}
+
+.status-pill {
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 2px;
+  border: 1px solid;
+  letter-spacing: 1px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 600;
+}
+.pill-cyan   { color:var(--cyan);   border-color:var(--cyan-dim);  background:rgba(0,212,255,0.05); }
+.pill-green  { color:var(--green);  border-color:var(--green-dim); background:rgba(0,255,136,0.05); }
+.pill-red    { color:var(--red);    border-color:var(--red-dim);   background:rgba(255,51,102,0.07); }
+.pill-yellow { color:var(--yellow); border-color:var(--yellow-dim); background:rgba(255,204,0,0.05); }
+
+#clock {
+  font-size: 13px;
+  color: var(--grey);
+}
+
+/* ── layout ── */
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  height: calc(100vh - 64px);
+}
+
+/* ── sidebar ── */
+.sidebar {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  padding: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  cursor: pointer;
+  color: var(--grey);
+  font-size: 12px;
+  letter-spacing: 1px;
+  transition: all 0.15s;
+  border-left: 2px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: rgba(0,212,255,0.03); }
+.nav-item.active {
+  color: var(--cyan);
+  background: rgba(0,212,255,0.06);
+  border-left-color: var(--cyan);
+}
+.nav-item .icon { font-size: 16px; width: 20px; text-align:center; }
+
+.sidebar-section {
+  padding: 16px 24px 8px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+}
+
+/* ── main content ── */
+main {
+  overflow-y: auto;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── page sections ── */
+.page { display: none; flex-direction: column; gap: 24px; }
+.page.active { display: flex; }
+
+/* ── stat cards ── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.stat-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  padding: 20px 24px;
+  position: relative;
+  overflow: hidden;
+  animation: fadeSlide 0.4s ease both;
+}
+.stat-card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height: 2px;
+}
+.stat-card.c::before { background: linear-gradient(90deg, var(--cyan), transparent); }
+.stat-card.g::before { background: linear-gradient(90deg, var(--green), transparent); }
+.stat-card.r::before { background: linear-gradient(90deg, var(--red), transparent); }
+.stat-card.y::before { background: linear-gradient(90deg, var(--yellow), transparent); }
+
+.stat-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.stat-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+.stat-card.c .stat-value { color: var(--cyan); text-shadow: var(--glow-c); }
+.stat-card.g .stat-value { color: var(--green); text-shadow: var(--glow-g); }
+.stat-card.r .stat-value { color: var(--red); text-shadow: var(--glow-r); }
+.stat-card.y .stat-value { color: var(--yellow); }
+.stat-sub { font-size: 11px; color: var(--grey); margin-top: 6px; }
+
+/* ── panels ── */
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  animation: fadeSlide 0.4s ease both;
+}
+
+.panel-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.panel-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.panel-title .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: var(--glow-c);
+  animation: pulse 2s infinite;
+}
+.panel-title .dot.red   { background: var(--red);    box-shadow: var(--glow-r); }
+.panel-title .dot.green { background: var(--green);  box-shadow: var(--glow-g); }
+
+.panel-body { padding: 20px; }
+
+/* ── host cards ── */
+.host-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.host-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.host-card:hover {
+  border-color: var(--cyan-dim);
+  background: rgba(0,212,255,0.04);
+  transform: translateY(-1px);
+}
+.host-card.selected {
+  border-color: var(--cyan);
+  box-shadow: inset 0 0 0 1px var(--cyan-dim), var(--glow-c);
+}
+
+.host-ip {
+  font-family: 'Orbitron', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cyan);
+  margin-bottom: 4px;
+}
+.host-name { font-size: 11px; color: var(--grey); margin-bottom: 12px; }
+
+.host-meta {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 12px;
+}
+.host-tag {
+  font-size: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--border2);
+  color: var(--text-dim);
+  letter-spacing: 0.5px;
+}
+.host-tag.os { border-color: var(--magenta); color: var(--magenta); background: rgba(255,68,221,0.05); }
+.host-tag.mac { border-color: var(--yellow-dim); color: var(--yellow); background: rgba(255,204,0,0.05); }
+
+.port-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.port-chip {
+  font-size: 10px;
+  padding: 3px 8px;
+  background: var(--green-dim);
+  color: var(--green);
+  border: 1px solid rgba(0,255,136,0.2);
+  letter-spacing: 0.5px;
+}
+
+/* ── detail panel ── */
+.detail-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+}
+
+.detail-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.detail-tab {
+  padding: 10px 20px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--grey);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+.detail-tab:hover { color: var(--text); }
+.detail-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+.detail-content { padding: 20px; min-height: 200px; }
+
+/* ── terminal output ── */
+.terminal {
+  background: #05080d;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-y: auto;
+}
+.term-head {
+  background: var(--bg3);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.term-dot { width:10px;height:10px;border-radius:50%; }
+.td1{background:#ff5f56;} .td2{background:#ffbd2e;} .td3{background:#27c93f;}
+.term-title { font-size: 11px; color: var(--grey); margin-left: auto; margin-right: auto; }
+.term-body { padding: 16px 20px; overflow-y: auto; max-height: 340px; }
+
+.t-cyan    { color: var(--cyan); }
+.t-green   { color: var(--green); }
+.t-yellow  { color: var(--yellow); }
+.t-red     { color: var(--red); }
+.t-grey    { color: var(--grey); }
+.t-magenta { color: var(--magenta); }
+.t-bold    { font-weight: bold; }
+.t-dim     { opacity: 0.5; }
+.t-line { display:block; }
+
+/* ── alerts ── */
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.alert-row {
+  background: var(--bg3);
+  border-left: 3px solid var(--red);
+  padding: 12px 16px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  animation: fadeSlide 0.3s ease both;
+}
+.alert-row.arp   { border-color: var(--yellow); }
+.alert-row.dns   { border-color: var(--magenta); }
+.alert-row.scan  { border-color: var(--cyan); }
+.alert-row.flood { border-color: var(--red); }
+
+.alert-type {
+  font-size: 9px;
+  padding: 2px 8px;
+  letter-spacing: 1px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  min-width: 100px;
+  text-align: center;
+}
+.alert-row.arp   .alert-type { background: var(--yellow-dim); color: var(--yellow); }
+.alert-row.dns   .alert-type { background: rgba(255,68,221,0.1); color: var(--magenta); }
+.alert-row.scan  .alert-type { background: rgba(0,212,255,0.1); color: var(--cyan); }
+.alert-row.flood .alert-type { background: var(--red-dim); color: var(--red); }
+
+.alert-msg  { flex:1; font-size: 12px; line-height: 1.5; }
+.alert-time { font-size: 10px; color: var(--grey); min-width: 80px; text-align: right; }
+
+/* ── traceroute ── */
+.traceroute-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.tr-hop { color: var(--grey); width: 24px; text-align:right; flex-shrink:0; }
+.tr-line {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--cyan-dim), transparent);
+}
+.tr-host { color: var(--cyan); }
+.tr-ms   { color: var(--yellow); font-size: 11px; }
+
+/* ── port table ── */
+.port-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.port-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--grey);
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+}
+.port-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(26,41,64,0.5);
+  vertical-align: top;
+}
+.port-table tr:hover td { background: rgba(0,212,255,0.03); }
+.td-port   { color: var(--green); font-weight: bold; }
+.td-svc    { color: var(--cyan); }
+.td-banner { color: var(--grey); font-size: 11px; max-width: 280px; word-break:break-all; }
+
+/* ── upload zone ── */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  padding: 48px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--cyan);
+  background: rgba(0,212,255,0.03);
+}
+.upload-icon { font-size: 40px; margin-bottom: 12px; }
+.upload-text { color: var(--grey); font-size: 13px; line-height: 1.8; }
+.upload-text span { color: var(--cyan); }
+
+.btn {
+  padding: 8px 20px;
+  background: transparent;
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn:hover { background: rgba(0,212,255,0.1); box-shadow: var(--glow-c); }
+.btn-red { border-color: var(--red); color: var(--red); }
+.btn-red:hover { background: rgba(255,51,102,0.1); box-shadow: var(--glow-r); }
+.btn-green { border-color: var(--green); color: var(--green); }
+.btn-green:hover { background: rgba(0,255,136,0.1); box-shadow: var(--glow-g); }
+
+/* ── no data ── */
+.no-data {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-dim);
+}
+.no-data-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.3; }
+.no-data-text { font-size: 14px; line-height: 1.8; }
+
+/* ── network map ── */
+.netmap {
+  width: 100%;
+  height: 300px;
+  position: relative;
+  overflow: hidden;
+}
+#netCanvas { width:100%; height:100%; }
+
+/* ── geo ── */
+.geo-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.geo-row { display: flex; flex-direction: column; gap: 4px; }
+.geo-label { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); font-family:'Rajdhani',sans-serif; font-weight:700; }
+.geo-val   { font-size: 13px; color: var(--text); }
+
+/* ── animations ── */
+@keyframes fadeSlide {
+  from { opacity:0; transform:translateY(8px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+@keyframes pulse {
+  0%,100% { opacity:1; }
+  50%      { opacity:0.3; }
+}
+@keyframes blink {
+  0%,100% { opacity:1; }
+  50%      { opacity:0; }
+}
+
+.cursor::after {
+  content:'█';
+  animation: blink 1s step-end infinite;
+  color: var(--cyan);
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--grey); }
+
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.mt8 { margin-top:8px; }
+
+.badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 1px 8px;
+  border-radius: 2px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+}
+.badge-green { background: var(--green-dim); color: var(--green); }
+.badge-red   { background: var(--red-dim);   color: var(--red); }
+
+input[type=file] { display:none; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">NET<span>RECON</span></div>
+  <div class="status-bar">
+    <span class="status-pill pill-cyan" id="hostCount">0 HOSTS</span>
+    <span class="status-pill pill-green" id="portCount">0 PORTS</span>
+    <span class="status-pill pill-red" id="alertCount">0 ALERTS</span>
+    <span id="clock"></span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-section">NAVIGATION</div>
+    <div class="nav-item active" onclick="showPage('overview')" id="nav-overview">
+      <span class="icon">◈</span> OVERVIEW
+    </div>
+    <div class="nav-item" onclick="showPage('hosts')" id="nav-hosts">
+      <span class="icon">⬡</span> HOST MAP
+    </div>
+    <div class="nav-item" onclick="showPage('alerts')" id="nav-alerts">
+      <span class="icon">⚠</span> IDS ALERTS
+    </div>
+    <div class="nav-item" onclick="showPage('terminal')" id="nav-terminal">
+      <span class="icon">▶</span> TERMINAL VIEW
+    </div>
+
+    <div class="sidebar-section" style="margin-top:16px;">DATA</div>
+    <div class="nav-item" onclick="document.getElementById('scanInput').click()">
+      <span class="icon">⬆</span> LOAD SCAN
+    </div>
+    <div class="nav-item" onclick="document.getElementById('alertInput').click()">
+      <span class="icon">⬆</span> LOAD ALERTS
+    </div>
+    <div class="nav-item" onclick="loadDemo()">
+      <span class="icon">◉</span> DEMO DATA
+    </div>
+
+    <input type="file" id="scanInput"  accept=".json" onchange="loadScanFile(event)">
+    <input type="file" id="alertInput" accept=".log,.json,.txt" onchange="loadAlertFile(event)">
+  </nav>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- OVERVIEW -->
+    <div class="page active" id="page-overview">
+
+      <div class="stats-row">
+        <div class="stat-card c">
+          <div class="stat-label">HOSTS DISCOVERED</div>
+          <div class="stat-value" id="s-hosts">0</div>
+          <div class="stat-sub">live on network</div>
+        </div>
+        <div class="stat-card g">
+          <div class="stat-label">OPEN PORTS</div>
+          <div class="stat-value" id="s-ports">0</div>
+          <div class="stat-sub">across all hosts</div>
+        </div>
+        <div class="stat-card r">
+          <div class="stat-label">IDS ALERTS</div>
+          <div class="stat-value" id="s-alerts">0</div>
+          <div class="stat-sub">threats detected</div>
+        </div>
+        <div class="stat-card y">
+          <div class="stat-label">SERVICES</div>
+          <div class="stat-value" id="s-services">0</div>
+          <div class="stat-sub">unique services</div>
+        </div>
+      </div>
+
+      <!-- network canvas -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><div class="dot"></div> NETWORK TOPOLOGY</div>
+        </div>
+        <div class="netmap">
+          <canvas id="netCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- recent alerts -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title"><div class="dot red"></div> RECENT ALERTS</div>
+            <button class="btn btn-red" onclick="showPage('alerts')">VIEW ALL</button>
+          </div>
+          <div id="recentAlerts" class="alerts-list" style="max-height:220px;overflow-y:auto;padding:12px;">
+            <div class="no-data" style="padding:20px;">
+              <div class="no-data-icon">🛡</div>
+              <div class="no-data-text">No alerts loaded</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- top services -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title"><div class="dot green"></div> TOP SERVICES</div>
+          </div>
+          <div class="panel-body" id="serviceList">
+            <div class="no-data" style="padding:20px 0;">
+              <div class="no-data-icon" style="font-size:28px;">📡</div>
+              <div class="no-data-text">Load scan data</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- HOSTS -->
+    <div class="page" id="page-hosts">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><div class="dot"></div> DISCOVERED HOSTS</div>
+          <span id="hostCountLabel" class="status-pill pill-cyan">0 HOSTS</span>
+        </div>
+        <div class="host-grid" id="hostGrid">
+          <div class="no-data" style="padding:40px;grid-column:1/-1;">
+            <div class="no-data-icon">🌐</div>
+            <div class="no-data-text">No scan data loaded.<br>Click <span style="color:var(--cyan)">LOAD SCAN</span> in the sidebar<br>or use <span style="color:var(--cyan)">DEMO DATA</span>.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- host detail -->
+      <div class="detail-panel" id="hostDetail" style="display:none;">
+        <div class="detail-tabs">
+          <div class="detail-tab active" onclick="showTab('ports'  )" id="tab-ports"  >PORTS</div>
+          <div class="detail-tab"        onclick="showTab('banners')" id="tab-banners">BANNERS</div>
+          <div class="detail-tab"        onclick="showTab('trace'  )" id="tab-trace"  >TRACEROUTE</div>
+          <div class="detail-tab"        onclick="showTab('geo'    )" id="tab-geo"    >GEO / SSL</div>
+        </div>
+        <div class="detail-content" id="detailContent"></div>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="page" id="page-alerts">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><div class="dot red"></div> IDS ALERT LOG</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" onclick="filterAlerts('all')">ALL</button>
+            <button class="btn" onclick="filterAlerts('ARP_SPOOF')">ARP</button>
+            <button class="btn" onclick="filterAlerts('PORT_SCAN')">SCAN</button>
+            <button class="btn" onclick="filterAlerts('SYN_FLOOD')">FLOOD</button>
+            <button class="btn" onclick="filterAlerts('DNS_TAMPER')">DNS</button>
+          </div>
+        </div>
+        <div class="alerts-list" id="alertsList" style="max-height:70vh;overflow-y:auto;">
+          <div class="no-data">
+            <div class="no-data-icon">🛡</div>
+            <div class="no-data-text">No alerts loaded.<br>Click <span style="color:var(--cyan)">LOAD ALERTS</span> in the sidebar.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TERMINAL -->
+    <div class="page" id="page-terminal">
+      <div class="terminal">
+        <div class="term-head">
+          <div class="term-dot td1"></div>
+          <div class="term-dot td2"></div>
+          <div class="term-dot td3"></div>
+          <div class="term-title">netrecon — terminal output</div>
+        </div>
+        <div class="term-body" id="termBody">
+          <span class="t-cyan t-bold t-line">NetRecon v1.0 — Hybrid Network Reconnaissance Tool</span>
+          <span class="t-grey t-line">─────────────────────────────────────────────────────</span>
+          <span class="t-line"> </span>
+          <span class="t-grey t-line">Load scan data using sidebar to see terminal output here.</span>
+          <span class="t-line"> </span>
+          <span class="t-cyan t-line">$ <span class="cursor"></span></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">USAGE GUIDE</div>
+        </div>
+        <div class="panel-body">
+          <div class="terminal" style="border:none;">
+            <div class="term-body" style="max-height:none;">
+              <span class="t-grey t-line"># Scan a single host</span>
+              <span class="t-green t-line">$ python3 netrecon.py scan 192.168.1.1</span>
+              <span class="t-green t-line">$ python3 netrecon.py scan 8.8.8.8 --geo</span>
+              <span class="t-line"> </span>
+              <span class="t-grey t-line"># Scan entire subnet</span>
+              <span class="t-green t-line">$ python3 netrecon.py subnet 192.168.1.0/24</span>
+              <span class="t-line"> </span>
+              <span class="t-grey t-line"># Start IDS (requires root + scapy)</span>
+              <span class="t-green t-line">$ sudo python3 netrecon.py ids</span>
+              <span class="t-green t-line">$ sudo python3 netrecon.py ids eth0</span>
+              <span class="t-line"> </span>
+              <span class="t-grey t-line"># Attack simulations (for IDS testing)</span>
+              <span class="t-yellow t-line">$ sudo python3 netrecon.py attack syn_scan   192.168.1.1</span>
+              <span class="t-yellow t-line">$ sudo python3 netrecon.py attack syn_flood  192.168.1.1 80 300</span>
+              <span class="t-yellow t-line">$ sudo python3 netrecon.py attack dns_tamper 192.168.1.1 example.com 1.2.3.4</span>
+              <span class="t-yellow t-line">$ sudo python3 netrecon.py attack arp_spoof  192.168.1.1 192.168.1.254</span>
+              <span class="t-line"> </span>
+              <span class="t-grey t-line"># Install dependencies</span>
+              <span class="t-cyan t-line">$ pip install scapy requests tqdm</span>
+              <span class="t-line"> </span>
+              <span class="t-grey t-line"># Results saved to:</span>
+              <span class="t-magenta t-line">  scan_results.json  ←  load into dashboard</span>
+              <span class="t-magenta t-line">  alerts.log         ←  load into dashboard</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let scanData   = [];
+let alertData  = [];
+let selectedHost = null;
+let activeTab    = 'ports';
+let alertFilter  = 'all';
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-GB') + '  ' + now.toLocaleDateString('en-GB');
+}
+setInterval(tick, 1000); tick();
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-'  + name).classList.add('active');
+}
+
+function showTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  renderDetail();
+}
+
+// ── File Loaders ──────────────────────────────────────────────────────────────
+function loadScanFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try { ingestScan(JSON.parse(ev.target.result)); }
+    catch(ex) { alert('Could not parse JSON: ' + ex); }
+  };
+  r.readAsText(f);
+}
+
+function loadAlertFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const lines = ev.target.result.trim().split('\n');
+    const alerts = [];
+    for (const line of lines) {
+      try { alerts.push(JSON.parse(line.trim())); } catch {}
+    }
+    ingestAlerts(alerts);
+  };
+  r.readAsText(f);
+}
+
+// ── Demo Data ─────────────────────────────────────────────────────────────────
+function loadDemo() {
+  const demo = [
+    {
+      ip: "192.168.1.1", hostname: "router.local", mac: "AA:BB:CC:DD:EE:01",
+      os_guess: "Network Device / BSD", ttl: 255, timestamp: new Date().toISOString(),
+      open_ports: [22, 80, 443, 8080],
+      services: {"22":"SSH","80":"HTTP","443":"HTTPS","8080":"HTTP-Alt"},
+      banners: {"22":"SSH-2.0-OpenSSH_8.4", "80":"Apache/2.4.51"},
+      ssl_certs: {"443": {"subject":{"commonName":"router.local"},"issuer":{"commonName":"Local CA"},"notAfter":"Dec 31 00:00:00 2025 GMT"}},
+      geo: {},
+      traceroute: [{hop:"1",host:"192.168.1.1",ms:"1"},{hop:"2",host:"10.0.0.1",ms:"5"}]
+    },
+    {
+      ip: "192.168.1.5", hostname: "desktop-win.local", mac: "AA:BB:CC:DD:EE:05",
+      os_guess: "Windows", ttl: 128, timestamp: new Date().toISOString(),
+      open_ports: [135, 139, 445, 3389],
+      services: {"135":"MSRPC","139":"NetBIOS","445":"SMB","3389":"RDP"},
+      banners: {"445":"Windows Server 2019"},
+      ssl_certs: {},
+      geo: {},
+      traceroute: [{hop:"1",host:"192.168.1.1",ms:"2"},{hop:"2",host:"192.168.1.5",ms:"0"}]
+    },
+    {
+      ip: "192.168.1.10", hostname: "ubuntu-server.local", mac: "AA:BB:CC:DD:EE:0A",
+      os_guess: "Linux / macOS", ttl: 64, timestamp: new Date().toISOString(),
+      open_ports: [22, 80, 3306, 9200],
+      services: {"22":"SSH","80":"HTTP","3306":"MySQL","9200":"Elasticsearch"},
+      banners: {"22":"SSH-2.0-OpenSSH_9.1", "80":"nginx/1.23.1"},
+      ssl_certs: {},
+      geo: {},
+      traceroute: [{hop:"1",host:"192.168.1.1",ms:"1"},{hop:"2",host:"192.168.1.10",ms:"0"}]
+    },
+    {
+      ip: "8.8.8.8", hostname: "dns.google", mac: "N/A",
+      os_guess: "Linux / macOS", ttl: 55, timestamp: new Date().toISOString(),
+      open_ports: [53, 443],
+      services: {"53":"DNS","443":"HTTPS"},
+      banners: {},
+      ssl_certs: {"443":{"subject":{"commonName":"dns.google"},"issuer":{"commonName":"GTS CA 1C3"},"notAfter":"Mar 1 00:00:00 2026 GMT"}},
+      geo: {city:"Mountain View", country:"United States", org:"AS15169 Google LLC", lat:37.4, lon:-122.1},
+      traceroute: [
+        {hop:"1",host:"192.168.1.1",ms:"1"},{hop:"2",host:"10.100.0.1",ms:"5"},
+        {hop:"3",host:"72.14.203.1",ms:"12"},{hop:"4",host:"8.8.8.8",ms:"22"}
+      ]
+    }
+  ];
+
+  const demoAlerts = [
+    {timestamp:new Date(Date.now()-5e4).toISOString(), type:"ARP_SPOOF",  message:"192.168.1.50 changed MAC AA:BB:CC → 11:22:33", data:{ip:"192.168.1.50",old_mac:"AA:BB:CC",new_mac:"11:22:33"}},
+    {timestamp:new Date(Date.now()-3e4).toISOString(), type:"PORT_SCAN",  message:"192.168.1.99 hit 32 distinct ports",            data:{src:"192.168.1.99",ports_count:32}},
+    {timestamp:new Date(Date.now()-2e4).toISOString(), type:"SYN_FLOOD",  message:"192.168.1.99 sent 147 SYNs in 3s",              data:{src:"192.168.1.99",count:147}},
+    {timestamp:new Date(Date.now()-1e4).toISOString(), type:"DNS_TAMPER", message:"example.com resolved to NEW IP 1.2.3.4",         data:{domain:"example.com",new_ip:"1.2.3.4",prev_ips:["93.184.216.34"]}},
+  ];
+
+  ingestScan(demo);
+  ingestAlerts(demoAlerts);
+  showPage('overview');
+}
+
+// ── Ingest ────────────────────────────────────────────────────────────────────
+function ingestScan(data) {
+  scanData = data;
+  updateStats();
+  renderHosts();
+  renderTerminal();
+  drawNetwork();
+  renderServices();
+}
+
+function ingestAlerts(data) {
+  alertData = data;
+  renderAlerts();
+  renderRecentAlerts();
+  document.getElementById('s-alerts').textContent  = data.length;
+  document.getElementById('alertCount').textContent = data.length + ' ALERTS';
+}
+
+function updateStats() {
+  const totalPorts    = scanData.reduce((s,h) => s + (h.open_ports||[]).length, 0);
+  const allServices   = new Set(scanData.flatMap(h => Object.values(h.services||{})));
+  document.getElementById('s-hosts').textContent    = scanData.length;
+  document.getElementById('s-ports').textContent    = totalPorts;
+  document.getElementById('s-services').textContent = allServices.size;
+  document.getElementById('hostCount').textContent  = scanData.length + ' HOSTS';
+  document.getElementById('portCount').textContent  = totalPorts + ' PORTS';
+  document.getElementById('hostCountLabel').textContent = scanData.length + ' HOSTS';
+}
+
+// ── Host Grid ─────────────────────────────────────────────────────────────────
+function renderHosts() {
+  const grid = document.getElementById('hostGrid');
+  if (!scanData.length) return;
+  grid.innerHTML = '';
+  scanData.forEach((h, i) => {
+    const ports = (h.open_ports||[]).map(p => {
+      const svc = (h.services||{})[p] || '';
+      return `<span class="port-chip">${p}${svc ? ' · '+svc : ''}</span>`;
+    }).join('');
+    const div = document.createElement('div');
+    div.className = 'host-card';
+    div.style.animationDelay = (i*0.06)+'s';
+    div.innerHTML = `
+      <div class="host-ip">${h.ip}</div>
+      <div class="host-name">${h.hostname || 'hostname unknown'}</div>
+      <div class="host-meta">
+        <span class="host-tag os">${h.os_guess||'?'}</span>
+        ${h.mac && h.mac!='N/A' ? `<span class="host-tag mac">${h.mac}</span>` : ''}
+        ${(h.open_ports||[]).length > 0 ? `<span class="badge badge-green">${h.open_ports.length} OPEN</span>` : '<span class="badge badge-red">NO OPEN PORTS</span>'}
+      </div>
+      <div class="port-chips">${ports || '<span style="color:var(--grey);font-size:11px;">no open ports</span>'}</div>
+    `;
+    div.onclick = () => selectHost(h, div);
+    grid.appendChild(div);
+  });
+  document.getElementById('hostDetail').style.display = 'none';
+}
+
+function selectHost(h, el) {
+  document.querySelectorAll('.host-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedHost = h;
+  document.getElementById('hostDetail').style.display = 'block';
+  activeTab = 'ports';
+  document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-ports').classList.add('active');
+  renderDetail();
+  document.getElementById('hostDetail').scrollIntoView({behavior:'smooth'});
+}
+
+function renderDetail() {
+  if (!selectedHost) return;
+  const h = selectedHost;
+  const el = document.getElementById('detailContent');
+
+  if (activeTab === 'ports') {
+    const rows = (h.open_ports||[]).map(p => {
+      const svc    = (h.services||{})[p]  || 'unknown';
+      const banner = (h.banners ||{})[p]  || '';
+      return `<tr>
+        <td class="td-port">${p}</td>
+        <td class="td-svc">${svc}</td>
+        <td class="td-banner">${escHtml(banner)}</td>
+      </tr>`;
+    }).join('') || `<tr><td colspan="3" style="color:var(--grey);padding:20px;">No open ports</td></tr>`;
+    el.innerHTML = `<table class="port-table">
+      <thead><tr><th>PORT</th><th>SERVICE</th><th>BANNER</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+
+  else if (activeTab === 'banners') {
+    const entries = Object.entries(h.banners||{});
+    if (!entries.length) { el.innerHTML = '<div class="no-data"><div class="no-data-text" style="padding:20px;">No banners captured</div></div>'; return; }
+    el.innerHTML = entries.map(([port, b]) => `
+      <div style="margin-bottom:12px;">
+        <span style="color:var(--cyan);font-size:11px;">PORT ${port}</span>
+        <div style="background:var(--bg);padding:10px;margin-top:6px;color:var(--grey);font-size:11px;word-break:break-all;">${escHtml(b)}</div>
+      </div>
+    `).join('') + Object.entries(h.ssl_certs||{}).map(([port, c]) => `
+      <div style="margin-bottom:12px;border-left:2px solid var(--cyan);padding-left:12px;">
+        <span style="color:var(--cyan);font-size:11px;">SSL CERT :${port}</span>
+        <div style="margin-top:6px;font-size:11px;line-height:1.8;color:var(--text);">
+          <div><span style="color:var(--grey)">Subject: </span>${(c.subject||{}).commonName||'?'}</div>
+          <div><span style="color:var(--grey)">Issuer:  </span>${(c.issuer||{}).commonName||'?'}</div>
+          <div><span style="color:var(--grey)">Expires: </span><span style="color:var(--yellow)">${c.notAfter||'?'}</span></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  else if (activeTab === 'trace') {
+    const hops = h.traceroute||[];
+    if (!hops.length) { el.innerHTML='<div class="no-data-text" style="padding:20px;color:var(--grey);">No traceroute data</div>'; return; }
+    el.innerHTML = hops.map(hop => `
+      <div class="traceroute-row">
+        <span class="tr-hop">${hop.hop}</span>
+        <div class="tr-line"></div>
+        <span class="tr-host">${escHtml(hop.host)}</span>
+        <span class="tr-ms">${hop.ms ? hop.ms+' ms' : '* * *'}</span>
+      </div>
+    `).join('');
+  }
+
+  else if (activeTab === 'geo') {
+    const g = h.geo||{};
+    if (!Object.keys(g).length) {
+      el.innerHTML='<div style="color:var(--grey);font-size:13px;padding:8px;">No GeoIP data (private IP or --geo not used)</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div class="geo-info">
+        <div class="geo-row"><div class="geo-label">CITY</div><div class="geo-val">${g.city||'?'}</div></div>
+        <div class="geo-row"><div class="geo-label">COUNTRY</div><div class="geo-val">${g.country||'?'}</div></div>
+        <div class="geo-row"><div class="geo-label">ORGANIZATION</div><div class="geo-val">${g.org||'?'}</div></div>
+        <div class="geo-row"><div class="geo-label">COORDINATES</div><div class="geo-val">${g.lat||'?'}, ${g.lon||'?'}</div></div>
+      </div>
+    `;
+  }
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+function alertClass(type) {
+  if (type==='ARP_SPOOF')  return 'arp';
+  if (type==='PORT_SCAN')  return 'scan';
+  if (type==='SYN_FLOOD')  return 'flood';
+  if (type==='DNS_TAMPER') return 'dns';
+  return '';
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alertsList');
+  const filtered = alertFilter==='all' ? alertData : alertData.filter(a=>a.type===alertFilter);
+  if (!filtered.length) {
+    el.innerHTML='<div class="no-data"><div class="no-data-icon">🛡</div><div class="no-data-text">No alerts'+(alertFilter!=='all'?' of this type':'')+'</div></div>';
+    return;
+  }
+  el.innerHTML = [...filtered].reverse().map(a => `
+    <div class="alert-row ${alertClass(a.type)}">
+      <div class="alert-type">${a.type}</div>
+      <div class="alert-msg">${escHtml(a.message)}</div>
+      <div class="alert-time">${fmtTime(a.timestamp)}</div>
+    </div>
+  `).join('');
+}
+
+function renderRecentAlerts() {
+  const el = document.getElementById('recentAlerts');
+  if (!alertData.length) return;
+  el.innerHTML = [...alertData].reverse().slice(0,5).map(a => `
+    <div class="alert-row ${alertClass(a.type)}" style="padding:8px 12px;">
+      <div class="alert-type" style="font-size:8px;">${a.type}</div>
+      <div class="alert-msg" style="font-size:11px;">${escHtml(a.message.slice(0,60))}</div>
+      <div class="alert-time">${fmtTime(a.timestamp)}</div>
+    </div>
+  `).join('');
+}
+
+function filterAlerts(type) {
+  alertFilter = type;
+  renderAlerts();
+}
+
+// ── Services summary ──────────────────────────────────────────────────────────
+function renderServices() {
+  const svcCount = {};
+  scanData.forEach(h => Object.values(h.services||{}).forEach(s => {
+    svcCount[s] = (svcCount[s]||0) + 1;
+  }));
+  const sorted = Object.entries(svcCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const el = document.getElementById('serviceList');
+  if (!sorted.length) return;
+  const max = sorted[0][1];
+  el.innerHTML = sorted.map(([svc, cnt]) => `
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:12px;color:var(--cyan);">${svc}</span>
+        <span style="font-size:11px;color:var(--grey);">${cnt}</span>
+      </div>
+      <div style="height:3px;background:var(--border);">
+        <div style="height:3px;width:${(cnt/max*100).toFixed(0)}%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width 0.6s;"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Terminal view ─────────────────────────────────────────────────────────────
+function renderTerminal() {
+  const el = document.getElementById('termBody');
+  if (!scanData.length) return;
+  let html = `
+    <span class="t-cyan t-bold t-line">NetRecon v1.0 — Scan Results</span>
+    <span class="t-grey t-line">─────────────────────────────────────────</span>
+    <span class="t-line"> </span>
+  `;
+  scanData.forEach(h => {
+    html += `
+      <span class="t-cyan t-bold t-line">╔══ ${h.ip} ${ h.hostname ? '· '+h.hostname : '' } ══</span>
+      <span class="t-grey t-line">  OS      : <span class="t-magenta">${h.os_guess||'?'}</span></span>
+      <span class="t-grey t-line">  TTL     : <span class="t-cyan">${h.ttl||'N/A'}</span></span>
+      <span class="t-grey t-line">  MAC     : <span class="t-yellow">${h.mac||'N/A'}</span></span>
+    `;
+    (h.open_ports||[]).forEach(p => {
+      const svc = (h.services||{})[p]||'';
+      html += `<span class="t-green t-line">  PORT ${String(p).padEnd(6)} ${svc}</span>`;
+    });
+    const g = h.geo||{};
+    if (g.city) html += `<span class="t-grey t-line">  GEO     : <span class="t-cyan">${g.city}, ${g.country}</span></span>`;
+    html += `<span class="t-line"> </span>`;
+  });
+  html += `<span class="t-cyan t-line">$ <span class="cursor"></span></span>`;
+  el.innerHTML = html;
+}
+
+// ── Network Canvas ────────────────────────────────────────────────────────────
+function drawNetwork() {
+  const canvas = document.getElementById('netCanvas');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth  || 800;
+  canvas.height = canvas.offsetHeight || 300;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  if (!scanData.length) return;
+
+  // gateway node in center
+  const cx = W/2, cy = H/2;
+  const nodes = [{x:cx, y:cy, label:'GATEWAY', color:'#00d4ff', r:22, host:null}];
+
+  // arrange hosts in a circle
+  scanData.forEach((h, i) => {
+    const angle = (i / scanData.length) * Math.PI * 2 - Math.PI/2;
+    const dist  = Math.min(W, H) * 0.35;
+    nodes.push({
+      x: cx + Math.cos(angle)*dist,
+      y: cy + Math.sin(angle)*dist,
+      label: h.ip,
+      color: h.os_guess.includes('Windows') ? '#ffcc00' : h.os_guess.includes('Linux') ? '#00ff88' : '#ff44dd',
+      r: 14 + (h.open_ports||[]).length * 1.5,
+      host: h
+    });
+  });
+
+  // draw edges
+  nodes.slice(1).forEach(n => {
+    const grad = ctx.createLinearGradient(cx,cy,n.x,n.y);
+    grad.addColorStop(0, 'rgba(0,212,255,0.4)');
+    grad.addColorStop(1, 'rgba(0,212,255,0.05)');
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(n.x, n.y);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // draw nodes
+  nodes.forEach(n => {
+    // glow
+    const grd = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*2.5);
+    grd.addColorStop(0, n.color+'44');
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r*2.5, 0, Math.PI*2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // circle
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+    ctx.fillStyle   = n.color+'22';
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth   = 1.5;
+    ctx.fill();
+    ctx.stroke();
+
+    // label
+    ctx.fillStyle   = n.color;
+    ctx.font        = '11px "Share Tech Mono"';
+    ctx.textAlign   = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(n.label, n.x, n.y + n.r + 5);
+
+    if (n.host) {
+      ctx.fillStyle = 'rgba(200,216,232,0.5)';
+      ctx.font      = '10px "Share Tech Mono"';
+      ctx.fillText((n.host.open_ports||[]).length + ' ports', n.x, n.y + n.r + 18);
+    }
+  });
+}
+
+window.addEventListener('resize', drawNetwork);
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmtTime(iso) {
+  try { return new Date(iso).toLocaleTimeString('en-GB'); } catch { return iso; }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+showPage('overview');
+</script>
+</body>
+</html>
